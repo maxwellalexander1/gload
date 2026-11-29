@@ -29,4 +29,6 @@ Status codes:
   200: 31
 ```
 
-`wrk -t4 -c64 -d30s` same target: 193775 req/sec. Gap is expected — closed-loop workers wait for each response.
+`wrk -t4 -c64 -d30s` same target: 193775 req/sec. Both are closed-loop here (`wrk2` would be open-loop) — gap is Go `net/http` per-request overhead + goroutine scheduling vs `wrk`'s C event loop.
+
+Note: this run is mostly rejections (3974833x429, 31x200). Admitted 31 vs ceiling 10+30=40 (bucket drained by prior smoke run) — matches token-bucket math, limiter correct from the outside.
