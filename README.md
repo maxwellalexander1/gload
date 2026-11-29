@@ -3,8 +3,6 @@
 A tiny concurrent HTTP load generator in Go (learning project).
 Spawns N goroutines, hammers a URL for a fixed duration, reports throughput, p50/p95/p99, and status-code breakdown (e.g. 200 vs 429).
 
-Full design doc (worker pool, connection reuse, validation TODOs): see [architecture.md](./architecture.md).
-
 ## Quickstart
 
 ```sh
@@ -33,9 +31,22 @@ Status codes:
   200: 2608
 ```
 
+## Design
+
+- **Worker pool.** Each worker loops sending requests until the context deadline fires.
+- **Connection reuse.** One shared `http.Client` with a tuned `Transport` (idle connections sized to the worker count), so the benchmark measures the server and not TCP handshakes.
+- **No shared lock on the hot path.** Each worker records latencies into its own slice. Slices are merged once at the end, then sorted to compute p50, p95 and p99.
+- **Status breakdown.** Responses are counted by status code, which makes rate limiting visible (for example 200 vs 429).
+
+## Limitations
+
+- Closed-loop load only: workers wait for each response before sending the next request, so latency can be understated under overload (coordinated omission).
+- Single target URL and a single token.
+- Not a replacement for `wrk` or `vegeta`. It is a learning project.
+
 ## Validation
 
-Not yet run against ShardGate + `wrk`. See [architecture.md](./architecture.md) for the comparison table — TODO until real ShardGate numbers exist (real numbers only, no placeholders).
+Not yet run against ShardGate + `wrk`. Comparison table TODO until real ShardGate numbers exist (real numbers only, no placeholders).
 
 ## Files
 
@@ -43,5 +54,4 @@ Not yet run against ShardGate + `wrk`. See [architecture.md](./architecture.md) 
 | --- | --- |
 | `main.go` | flags, shared client, workers, merge + report |
 | `go.mod` | `module gload`, Go 1.21, no external deps |
-| `architecture.md` | full original design doc |
 | `.vibe-wise/learning_notes.md` | build/design log |
